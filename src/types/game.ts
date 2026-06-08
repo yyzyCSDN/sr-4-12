@@ -117,3 +117,19 @@ export interface TreasureTemplate {
   item?: string;
   effect?: string;
 }
+
+export interface LevelVersion {
+  version: number;
+  level: Level;
+  savedAt: number;
+  width: number;
+  height: number;
+  difficulty: number;
+  note: string;
+}
+
+export interface LevelSave {
+  id: string;
+  name: string;
+  versions: LevelVersion[];
+}

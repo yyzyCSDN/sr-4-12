@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Level, CellType } from '../types/game';
+import { Level, CellType, LevelSave } from '../types/game';
 import { MapEditor } from '../components/MapEditor';
 import { HeroStatus } from '../components/HeroStatus';
 import { BattleLogPanel } from '../components/BattleLogPanel';
 import { GameBoard } from '../components/GameBoard';
 import { GameResultModal } from '../components/GameResultModal';
+import { SaveModal } from '../components/SaveModal';
+import { LoadModal } from '../components/LoadModal';
 import { createInitialState, initializeGame, processStep, GameState } from '../utils/gameEngine';
-import { saveLevels, loadLevels, exportToJSON, importFromJSON } from '../utils/storage';
+import { saveLevels, loadLevels, exportToJSON, importFromJSON, loadLevelSaves } from '../utils/storage';
 
 const createEmptyLevel = (): Level => {
   const width = 10;
@@ -47,10 +49,13 @@ export default function Home() {
   const [gameSpeed, setGameSpeed] = useState(500);
   const [levels, setLevels] = useState<Level[]>([]);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showLoadModal, setShowLoadModal] = useState(false);
+  const [levelSaves, setLevelSaves] = useState<LevelSave[]>([]);
 
   useEffect(() => {
     const savedLevels = loadLevels();
     setLevels(savedLevels);
+    setLevelSaves(loadLevelSaves());
   }, []);
 
   useEffect(() => {
@@ -103,11 +108,22 @@ export default function Home() {
     const newLevels = [...levels.filter(l => l.id !== level.id), { ...level }];
     setLevels(newLevels);
     saveLevels(newLevels);
-    setShowSaveModal(false);
+  };
+
+  const handleSaved = (saves: LevelSave[]) => {
+    setLevelSaves(saves);
+    handleSaveLevel();
+  };
+
+  const handleSavesChanged = (saves: LevelSave[]) => {
+    setLevelSaves(saves);
   };
 
   const handleLoadLevel = (levelToLoad: Level) => {
     setLevel(levelToLoad);
+    const newLevels = [...levels.filter(l => l.id !== levelToLoad.id), { ...levelToLoad }];
+    setLevels(newLevels);
+    saveLevels(newLevels);
   };
 
   const handleExport = () => {
@@ -154,6 +170,12 @@ export default function Home() {
                   💾 保存
                 </button>
                 <button
+                  onClick={() => setShowLoadModal(true)}
+                  className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
+                >
+                  📂 加载存档
+                </button>
+                <button
                   onClick={handleExport}
                   className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
                 >
@@ -168,21 +190,6 @@ export default function Home() {
                     className="hidden"
                   />
                 </label>
-                {levels.length > 0 && (
-                  <select
-                    onChange={(e) => {
-                      const selected = levels.find(l => l.id === e.target.value);
-                      if (selected) handleLoadLevel(selected);
-                    }}
-                    className="px-4 py-2 bg-gray-700 rounded-lg border-0"
-                    defaultValue=""
-                  >
-                    <option value="" disabled>加载存档</option>
-                    {levels.map((l) => (
-                      <option key={l.id} value={l.id}>{l.name}</option>
-                    ))}
-                  </select>
-                )}
                 <button
                   onClick={startGame}
                   className="px-6 py-2 bg-green-600 hover:bg-green-500 rounded-lg font-bold transition-colors"
@@ -303,57 +310,19 @@ export default function Home() {
       )}
 
       {showSaveModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
-          <div className="bg-gray-800 rounded-xl p-6 max-w-md w-full mx-4">
-            <h3 className="text-xl font-bold mb-4">💾 保存关卡</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-gray-400 mb-2">关卡名称</label>
-                <input
-                  type="text"
-                  value={level.name}
-                  onChange={(e) => setLevel({ ...level, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-700 rounded border border-gray-600 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              {levels.length > 0 && (
-                <div>
-                  <label className="block text-gray-400 mb-2">已保存的关卡</label>
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
-                    {levels.map((l) => (
-                      <div
-                        key={l.id}
-                        className="flex items-center justify-between p-2 bg-gray-700 rounded"
-                      >
-                        <span>{l.name}</span>
-                        <button
-                          onClick={() => handleLoadLevel(l)}
-                          className="text-blue-400 hover:text-blue-300 text-sm"
-                        >
-                          加载
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowSaveModal(false)}
-                className="flex-1 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg transition-colors"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleSaveLevel}
-                className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-bold transition-colors"
-              >
-                保存
-              </button>
-            </div>
-          </div>
-        </div>
+        <SaveModal
+          level={level}
+          onClose={() => setShowSaveModal(false)}
+          onSaved={handleSaved}
+        />
+      )}
+
+      {showLoadModal && (
+        <LoadModal
+          onLoad={handleLoadLevel}
+          onClose={() => setShowLoadModal(false)}
+          onSavesChanged={handleSavesChanged}
+        />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { Level, BattleLog, GameResult, Hero } from '../types/game';
+import { Level, BattleLog, GameResult, Hero, LevelSave, LevelVersion } from '../types/game';
 
 const STORAGE_KEYS = {
   LEVELS: 'dungeon_levels',
@@ -6,6 +6,7 @@ const STORAGE_KEYS = {
   HERO_DATA: 'dungeon_hero_data',
   BATTLE_LOGS: 'dungeon_battle_logs',
   GAME_RESULTS: 'dungeon_game_results',
+  LEVEL_SAVES: 'dungeon_level_saves',
 };
 
 export function saveToLocalStorage<T>(key: string, data: T): void {
@@ -96,4 +97,71 @@ export function importFromJSON<T>(file: File): Promise<T> {
 
 export function clearAllData(): void {
   Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+}
+
+export function loadLevelSaves(): LevelSave[] {
+  return loadFromLocalStorage<LevelSave[]>(STORAGE_KEYS.LEVEL_SAVES, []);
+}
+
+export function saveLevelSaves(saves: LevelSave[]): void {
+  saveToLocalStorage(STORAGE_KEYS.LEVEL_SAVES, saves);
+}
+
+export function addLevelVersion(
+  levelId: string,
+  levelName: string,
+  level: Level,
+  difficulty: number,
+  note: string
+): LevelSave[] {
+  const saves = loadLevelSaves();
+  let existing = saves.find(s => s.id === levelId);
+
+  const newVersion: LevelVersion = {
+    version: existing ? existing.versions.length + 1 : 1,
+    level: { ...level, id: levelId, name: levelName },
+    savedAt: Date.now(),
+    width: level.width,
+    height: level.height,
+    difficulty,
+    note,
+  };
+
+  if (existing) {
+    existing.name = levelName;
+    existing.versions = [...existing.versions, newVersion];
+  } else {
+    existing = { id: levelId, name: levelName, versions: [newVersion] };
+    saves.push(existing);
+  }
+
+  saveLevelSaves(saves);
+  return saves;
+}
+
+export function getLatestVersion(saveId: string): LevelVersion | null {
+  const saves = loadLevelSaves();
+  const save = saves.find(s => s.id === saveId);
+  if (!save || save.versions.length === 0) return null;
+  return save.versions[save.versions.length - 1];
+}
+
+export function deleteLevelVersion(saveId: string, version: number): LevelSave[] {
+  const saves = loadLevelSaves();
+  const save = saves.find(s => s.id === saveId);
+  if (save) {
+    save.versions = save.versions.filter(v => v.version !== version);
+    if (save.versions.length === 0) {
+      const idx = saves.indexOf(save);
+      saves.splice(idx, 1);
+    }
+  }
+  saveLevelSaves(saves);
+  return saves;
+}
+
+export function deleteLevelSave(saveId: string): LevelSave[] {
+  const saves = loadLevelSaves().filter(s => s.id !== saveId);
+  saveLevelSaves(saves);
+  return saves;
 }
